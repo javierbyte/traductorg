@@ -2,9 +2,9 @@
    traduct.org
    Two surfaces live in this file.
 
-   1. The guide (#intro): a warm, printed page — paper ground, Inter
-      headings, coloured type. The languages and the button first, then a
-      picture of what happens.
+   1. The guide (#intro): left-aligned, black on white, one type family; the
+      only colour on the page is the translation itself. Words and the button
+      on the left, a picture of what happens on the right.
    2. The session: everything over the shared video — the language bar,
       status pill, and colored translation boxes with the same paper picker.
    ========================================================================== */
@@ -95,8 +95,15 @@ body.session-active video {
 /* --- The guide ------------------------------------------------------------ */
 
 #intro {
+  /* The guide is black on white; the session keeps the warmer :root tones. */
+  --ink: #111;
+  --ink-soft: #444;
+  --ink-faint: #6b6b6b;
+  --rule: #e2e2e2;
+  --sheet: #f6f6f6;
   position: relative;
   z-index: 2000;
+  color: var(--ink);
 }
 
 /* The octocat corner: only over the guide, never over a shared window. */
@@ -151,92 +158,195 @@ body.session-active video {
   }
 }
 
+/* Words and the button on the left, the picture on the right, both on the
+   first screen. Everything after them runs the full width. */
 .guide {
-  max-width: 58rem;
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  grid-template-rows: minmax(min(70vh, 34rem), auto);
+  column-gap: clamp(2rem, 5vw, 4.5rem);
+  align-items: center;
+  max-width: 74rem;
   margin: 0 auto;
   padding: clamp(2.25rem, 5vw, 3.5rem) var(--gutter) 3rem;
 }
 
+.how,
+.pipe-demo,
+.colophon {
+  grid-column: 1 / -1;
+}
+
 .masthead {
-  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
 }
 
 .wordmark {
   margin: 0;
   font-family: var(--serif);
-  font-weight: 400;
-  font-size: clamp(2rem, 5vw, 2.75rem);
-  line-height: 1.05;
-  letter-spacing: -0.02em;
+  font-weight: 700;
+  font-size: 1rem;
+  line-height: 1.5;
 }
 
-.tagline {
-  max-width: 32rem;
-  margin: 0.5rem auto 0;
+.pitch {
+  margin: 2rem 0 0;
+  font-size: clamp(1.625rem, 3.1vw, 2.375rem);
+  font-weight: 650;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+.lede {
+  max-width: 34rem;
+  margin: 0.75rem 0 0;
   font-size: 1.0625rem;
   line-height: 1.5;
   color: var(--ink-soft);
+  text-wrap: pretty;
+}
+
+/* Three promises, each a bold word and one plain sentence. */
+.facts {
+  display: grid;
+  gap: 0.5rem;
+  max-width: 34rem;
+  margin: 1.5rem 0 0;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--ink);
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+
+.facts dt,
+.facts dd {
+  display: inline;
+  margin: 0;
+}
+
+.facts dt {
+  font-weight: 650;
+  color: var(--ink);
 }
 
 /* The whole action sits above the fold: two languages and one button. */
 .actions {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 1.25rem;
-  margin-top: clamp(2rem, 4vw, 2.75rem);
+  align-items: flex-start;
+  gap: 1rem;
+  margin-top: 1.75rem;
 }
 
 /* Shown in the hint's place when the browser cannot translate at all. */
 .unsupported {
   max-width: 30rem;
-  margin: 1.375rem auto 0;
+  margin: 1.375rem 0 0;
   padding: 0.75rem 1.125rem;
   border: 1px solid var(--red);
-  border-radius: 10px;
+  border-radius: 8px;
   font-family: var(--mono);
-  font-size: 0.75rem;
+  font-size: 0.875rem;
   line-height: 1.55;
   color: var(--red);
 }
 
 .hint {
-  margin: 1.375rem 0 0;
+  margin: 1rem 0 0;
   font-family: var(--mono);
-  font-size: 0.75rem;
+  font-size: 0.875rem;
   line-height: 1.55;
   color: var(--ink-faint);
 }
 
+/* The one loud thing on the page: large, lifted off the paper, with an arrow
+   that leans forward and a slow glint so the eye finds it. */
 #share-btn {
-  padding: 1rem 2.25rem;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
+  overflow: hidden;
+  padding: 1.125rem 1.75rem;
   font-family: var(--serif);
-  font-size: 1.0625rem;
+  font-size: 1.1875rem;
+  font-weight: 600;
   line-height: 1;
+  letter-spacing: -0.01em;
   cursor: pointer;
   color: var(--paper);
   background: var(--ink);
   border: none;
-  border-radius: 999px;
+  border-radius: 10px;
+  box-shadow:
+    inset 0 1px 0 #ffffff29,
+    0 1px 2px #0000002e,
+    0 12px 24px -12px #00000080;
   transition:
     transform 0.15s ease,
-    background 0.15s ease;
+    background 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+#share-btn::after {
+  content: "→";
+  transition: transform 0.2s ease;
+}
+
+/* A band of light that crosses the button, then rests for most of the loop. */
+#share-btn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, #fff0 35%, #ffffff38 50%, #fff0 65%);
+  transform: translateX(-100%);
+  animation: share-glint 6s ease-in-out 1.5s infinite;
+  pointer-events: none;
+}
+
+@keyframes share-glint {
+  0% {
+    transform: translateX(-100%);
+  }
+  18%,
+  100% {
+    transform: translateX(100%);
+  }
 }
 
 #share-btn:disabled {
   cursor: not-allowed;
   color: var(--ink-faint);
   background: var(--rule);
+  box-shadow: none;
+}
+
+#share-btn:disabled::before,
+#share-btn:disabled::after {
+  display: none;
 }
 
 #share-btn:disabled:hover {
   background: var(--rule);
+  box-shadow: none;
   transform: none;
 }
 
 #share-btn:hover {
   background: var(--red);
-  transform: translateY(-1px);
+  box-shadow:
+    inset 0 1px 0 #ffffff33,
+    0 1px 2px #0000002e,
+    0 16px 28px -12px #c9401fa6;
+  transform: translateY(-2px);
+}
+
+#share-btn:hover::after {
+  transform: translateX(4px);
 }
 
 #share-btn:active {
@@ -253,8 +363,18 @@ body.session-active video {
 
 .desktop-demo {
   container-type: inline-size;
-  max-width: 40rem;
-  margin: clamp(2.25rem, 5vw, 3rem) auto 0;
+  margin: 0;
+}
+
+/* One column once the two no longer fit side by side. */
+@media (max-width: 54rem) {
+  .guide {
+    display: block;
+  }
+
+  .desktop-demo {
+    margin-top: 2.5rem;
+  }
 }
 /* An aluminium slab in the manner of a Studio Display: one thin even bezel and
    barely rounded corners. It is scenery for the two windows, so every tone here
@@ -296,7 +416,7 @@ body.session-active video {
   height: clamp(3px, 0.8cqw, 6px);
   background: #dde1df;
 }
-.desktop-caption { margin: 0; text-align: center; color: var(--ink-soft); font-size: 12px; }
+.desktop-caption { margin: 0; text-align: left; color: var(--ink-faint); font-size: 0.875rem; }
 .compare {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
@@ -470,19 +590,21 @@ body.session-active video {
 /* --- How it works --------------------------------------------------------- */
 
 .how {
-  max-width: 46rem;
   margin: clamp(2.25rem, 5vw, 3rem) auto 0;
 }
 
 .how-heading {
   margin: 0 0 1rem;
-  text-align: center;
   font-family: var(--mono);
-  font-size: 0.625rem;
-  font-weight: 500;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--ink-faint);
+  font-size: 1.272rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.how-heading::after,
+.how-title::after {
+  content: ".";
 }
 
 .how-grid {
@@ -493,23 +615,22 @@ body.session-active video {
 
 .how-item {
   padding-top: 0.75rem;
-  border-top: 2px solid var(--rule);
+  border-top: 1px solid var(--ink);
 }
 
 .how-item p {
   margin: 0;
-  font-size: 0.9375rem;
-  line-height: 1.5;
+  font-size: 1rem;
+  line-height: 1.55;
   color: var(--ink-soft);
 }
 
 .how-title {
-  margin: 0 0 0.15rem;
+  margin: 0 0 0.25rem;
   font-family: var(--serif);
-  font-style: italic;
-  font-weight: 400;
-  font-size: 1.0625rem;
-  color: var(--tone, var(--ink));
+  font-weight: 650;
+  font-size: 1rem;
+  color: var(--ink);
 }
 
 .how a,
@@ -531,30 +652,23 @@ body.session-active video {
 .colophon {
   margin-top: clamp(2.5rem, 6vw, 3.5rem);
   padding-top: 1.25rem;
-  text-align: center;
+}
+
+/* A rule that stops a third of the way across. */
+.colophon::before {
+  content: "";
+  display: block;
+  width: 33%;
+  height: 1px;
+  margin-bottom: 1.25rem;
+  background: var(--ink);
 }
 
 .colophon p {
   margin: 0;
   font-family: var(--mono);
-  font-size: 0.75rem;
+  font-size: 0.875rem;
   color: var(--ink-faint);
-}
-
-/* --- Tones ---------------------------------------------------------------- */
-
-/* Each tone carries the ink that stays legible on top of it. */
-.tone-red {
-  --tone: var(--red);
-  --on-tone: #fff;
-}
-.tone-green {
-  --tone: var(--green);
-  --on-tone: #fff;
-}
-.tone-blue {
-  --tone: var(--blue);
-  --on-tone: #fff;
 }
 
 /* --- Language controls ---------------------------------------------------- */
@@ -650,6 +764,8 @@ body.session-active video {
 /* Shared paper picker on the intro and over the live video. */
 #intro-lang {
   display: flex;
+  /* The languages read first, then the one button. */
+  order: -1;
 }
 
 .lang-controls {
@@ -699,13 +815,13 @@ body.session-active video {
 /* A sentence keeps the home language choices secondary to screen sharing. */
 .lang-controls.intro {
   flex-wrap: wrap;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 0.35rem;
   padding: 0;
   border: none;
   border-radius: 0;
   background: transparent;
-  color: var(--ink-soft);
+  color: var(--ink);
 }
 
 .lang-controls.intro .lang-field {
@@ -716,8 +832,8 @@ body.session-active video {
 
 .lang-controls.intro .lang-label {
   position: static;
-  color: var(--ink-soft);
-  font-size: 0.9375rem;
+  color: var(--ink);
+  font-size: 1.0625rem;
   font-weight: 400;
   line-height: 1.5;
   text-transform: none;
@@ -734,8 +850,8 @@ body.session-active video {
   background-position:
     right 7px center,
     right 2px center;
-  font-size: 0.9375rem;
-  font-weight: 500;
+  font-size: 1.0625rem;
+  font-weight: 650;
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 4px;
@@ -845,8 +961,13 @@ body.session-active video {
     transform: none;
   }
 
-  #share-btn:hover {
+  #share-btn:hover,
+  #share-btn:hover::after {
     transform: none;
+  }
+
+  #share-btn::before {
+    display: none;
   }
 }
 
@@ -854,9 +975,7 @@ body.session-active video {
 .pipe-demo {
   margin-top: 56px;
   padding: 24px 0 8px;
-  border-top: 1px solid var(--rule);
 }
-
 
 .pipe-stage {
   container-type: inline-size;
@@ -871,13 +990,13 @@ body.session-active video {
 .pipe-lane { position: relative; height: 50px; overflow: hidden; }
 .pipe-lane-in { mask-image: linear-gradient(to right, transparent, #000 20%, #000); }
 .pipe-lane-out {
-  /* Match the SVG opening at (163, 56), with radii (7, 33).
+  /* Match the SVG opening at (162, 56), with radii (8, 28).
      The text sits above the rim and is revealed along the inner ellipse. */
   --pipe-art-width: calc(clamp(88px, 22cqw, 148px) + 20px);
-  --mouth-radius: calc(var(--pipe-art-width) * 7 / 184);
+  --mouth-radius: calc(var(--pipe-art-width) * 8 / 184);
   z-index: 2;
-  margin-left: calc(10px - var(--pipe-art-width) * 28 / 184);
-  height: calc(var(--pipe-art-width) * 66 / 184);
+  margin-left: calc(10px - var(--pipe-art-width) * 30 / 184);
+  height: calc(var(--pipe-art-width) * 56 / 184);
   clip-path: polygon(
     var(--mouth-radius) 0, 100% 0, 100% 100%, var(--mouth-radius) 100%,
     calc(var(--mouth-radius) * .34) 87.5%,

@@ -54,9 +54,25 @@
 
       <header class="masthead">
         <h1 class="wordmark">traduct.org</h1>
-        <p class="tagline">
-          Live, local OCR and translation. Chrome on desktop only.
+        <p class="pitch">Translate any window, live, in your browser.</p>
+        <p class="lede">
+          Share a window with text in another language and read it in yours,
+          as you scroll. Chrome on desktop only.
         </p>
+        <dl class="facts">
+          <div>
+            <dt>Free.</dt>
+            <dd>No account, nothing to pay.</dd>
+          </div>
+          <div>
+            <dt>Local.</dt>
+            <dd>The reading and the translating run on your computer. Nothing is uploaded.</dd>
+          </div>
+          <div>
+            <dt>Offline.</dt>
+            <dd>Once the language models have downloaded, it keeps translating without internet.</dd>
+          </div>
+        </dl>
         <div class="actions">
           <button id="share-btn" type="button">Share a window to translate</button>
           <div id="intro-lang"></div>
@@ -128,7 +144,7 @@
         <h2 class="how-heading">How it works</h2>
         <div class="how-grid">
           <div class="how-item">
-            <h3 class="how-title tone-red">Reading</h3>
+            <h3 class="how-title">Reading</h3>
             <p>
               A PaddleOCR model finds the text in the shared video, running in
               a worker on ONNX Runtime and WebAssembly. It runs entirely on your machine:
@@ -137,7 +153,7 @@
             </p>
           </div>
           <div class="how-item">
-            <h3 class="how-title tone-blue">Translating</h3>
+            <h3 class="how-title">Translating</h3>
             <p>
               Chrome's built-in Translator API translates the recognized text. Chrome
               <a href="https://developer.chrome.com/docs/ai/translator-api" target="_blank" rel="noopener">documents it
@@ -148,7 +164,7 @@
             </p>
           </div>
           <div class="how-item">
-            <h3 class="how-title tone-green">Drawing</h3>
+            <h3 class="how-title">Drawing</h3>
             <p>
               traduct.org measures how far the page scrolled and moves the text it
               already read, instead of recognizing it again. That is what makes
@@ -183,24 +199,25 @@
                 <stop offset=".6" stop-color="#75c57a" />
                 <stop offset="1" stop-color="#3b8b58" />
               </linearGradient>
-              <linearGradient id="pipe-face" x1="150" y1="20" x2="172" y2="92" gradientUnits="userSpaceOnUse">
+              <linearGradient id="pipe-face" x1="0" y1=".07" x2=".92" y2=".93">
                 <stop stop-color="#d5f6bd" />
                 <stop offset="1" stop-color="#64ad6e" />
               </linearGradient>
-              <linearGradient id="pipe-inside" x1="154" y1="56" x2="174" y2="56" gradientUnits="userSpaceOnUse">
+              <linearGradient id="pipe-inside" x1="154" y1="56" x2="170" y2="56" gradientUnits="userSpaceOnUse">
                 <stop stop-color="#163f30" />
                 <stop offset="1" stop-color="#35734b" />
               </linearGradient>
             </defs>
-            <!-- Equal ellipses and parallel sides: one orthographic projection. -->
-            <path d="M20 14 H32 A12 42 0 0 1 32 98 H20 A12 42 0 0 1 20 14Z" fill="url(#pipe-collar)" stroke="#397d4d" />
-            <ellipse cx="32" cy="56" rx="12" ry="42" fill="url(#pipe-collar)" stroke="#397d4d" />
+            <!-- One perspective view from the right: the far (left) rims are a little
+                 smaller and rounder than the near ones, and the barrel tapers toward them. -->
+            <path d="M24.55 15.43 L35.77 15.31 A15.72 40.69 0 0 1 35.77 96.69 L24.55 96.57 A16.04 40.57 0 0 1 24.55 15.43Z" fill="url(#pipe-collar)" stroke="#397d4d" />
+            <ellipse cx="35.77" cy="56" rx="15.72" ry="40.69" fill="url(#pipe-face)" stroke="#397d4d" />
             <!-- The barrel covers the center of the inlet's rear shoulder. -->
-            <path d="M32 24 H152 V88 H32 A9 32 0 0 1 32 24Z" fill="url(#pipe-shell)" stroke="#397d4d" />
-            <path d="M150 14 H162 A12 42 0 0 1 162 98 H150 A12 42 0 0 1 150 14Z" fill="url(#pipe-collar)"
-              stroke="#397d4d" />
+            <path d="M35.98 25.01 L149.82 24.1 V87.9 L35.98 86.99 A11.97 30.99 0 0 1 35.98 25.01Z" fill="url(#pipe-shell)" stroke="#397d4d" />
+            <path d="M149.65 14.12 L162 14 A12 42 0 0 1 162 98 L149.65 97.88 A12.37 41.88 0 0 1 149.65 14.12Z" fill="url(#pipe-collar)" stroke="#397d4d" />
             <ellipse cx="162" cy="56" rx="12" ry="42" fill="url(#pipe-face)" stroke="#397d4d" />
-            <ellipse cx="163" cy="56" rx="7" ry="33" fill="url(#pipe-inside)" stroke="#438456" />
+            <!-- The bore shares the rim's center and its 2:7 foreshortening, and is narrower than the barrel. -->
+            <ellipse cx="162" cy="56" rx="8" ry="28" fill="url(#pipe-inside)" stroke="#438456" />
             <path d="M81 51 L75 56 L81 61 M75 56 H101 M95 51 L101 56 L95 61" stroke="#e9ffda" stroke-width="2.5"
               stroke-linecap="round" stroke-linejoin="round" />
           </svg>
