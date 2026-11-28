@@ -101,14 +101,27 @@ Keep the local server running. The app has no service worker.
    not read again: after a scroll only the lines that came into view are
    recognized. Lines cut off by the edge of the frame wait until they are
    fully visible.
-6. **Group lines.** [layout.js](layout.js) joins lines into the paragraphs
+6. **Leave pictures alone.** Text inside photos, thumbnails and scans reads
+   badly, and it is not the page's text. A browser draws text sharp, upright
+   and on a calm background; text in a picture has soft edges from being
+   scaled and compressed, and usually texture around it. Each line is measured
+   for both (see `measureRendering` in [ocr-engine.js](ocr-engine.js)) and
+   picture text is skipped before it is recognized. Crisp text in a graphic,
+   such as a logo or a clean banner, looks like page text and is still
+   translated.
+7. **Group lines.** [layout.js](layout.js) joins lines into the paragraphs
    that are translated, using font size, line spacing, alignment and
    background. A line that left room for the next word ended its paragraph;
    list items, table cells and headings stay separate.
-7. **Translate.** Paragraphs go to Chrome's `Translator` API. New text replaces
+8. **Translate.** Paragraphs go to Chrome's `Translator` API. New text replaces
    stale pending batches, and results are cached for each language pair.
-8. **Display.** The overlay reuses DOM nodes across frames and moves them
-   together during scrolling.
+9. **Display.** The overlay reuses DOM nodes across frames and moves them
+   together during scrolling. A translation that wraps is set smaller until
+   it fits the box of the paragraph it replaces. By default a
+   box takes the colors of the text it covers and is underlined in red; the
+   "Style" picker next to the languages offers five other looks, defined in
+   [overlay.css](overlay.css). `?render=tint` (or `outline`, `highlight`,
+   `ink`, `block`) in the address picks one for a visit.
 
 Recognition runs in a worker to keep the interface responsive. The video
 plays directly without being copied through a canvas. OCR currently uses

@@ -13,6 +13,7 @@ import {
   SupersedingQueue,
   computeOverlayFontSize,
   inferOverlayTextAlign,
+  isReadableText,
   normalizeText,
   quadToDisplayRect,
 } from "./performance-core.js";
@@ -32,13 +33,75 @@ const MAX_SCROLL_DEFERRAL_MS = 2500;
 const RESOURCE_GRACE_MS = 60_000;
 const CONFIDENCE_MIN = 0.4;
 const CACHE_MAX = 1000;
-const TEXT_RE = /\p{Letter}{2,}/u;
 
-function isReadableText(value) {
-  const text = normalizeText(value);
-  if (!TEXT_RE.test(text)) return false;
-  const letters = text.replace(/[^\p{Letter}]/gu, "").length;
-  return letters / Math.max(1, text.length) >= 0.5;
+// How translations are drawn: see overlay.css.
+export const RENDER_STYLES = Object.freeze(["paper", "outline", "tint", "highlight", "ink", "block"]);
+export const DEFAULT_RENDER_STYLE = "paper";
+
+// The style named by `?render=` in an address, if it names one.
+export function renderStyleFrom(search) {
+  const wanted = new URLSearchParams(search).get("render");
+  return RENDER_STYLES.includes(wanted) ? wanted : "";
+}
+
+// Gives a box the colors of the text it covers, for the styles that use them.
+export function setSourceColors(node, style) {
+  if (!style?.bg || !style?.text) return;
+  node.style.setProperty("--source-paper", `rgb(${style.bg.join(" ")})`);
+  node.style.setProperty("--source-ink", `rgb(${style.text.join(" ")})`);
+}
+
+// Shrinks the text of wrapped boxes until it fits them. A translation is
+// often longer than what it replaces, and the overlay's font is wider than
+// most; text that does not fit would be cut off at the top and bottom.
+// A box whose text does not fit even at the smallest size grows downward
+// instead. Sizes are read together, then written together, a few times.
+const FIT_PASSES = 4;
+const FIT_MIN_FONT_PX = 8;
+const FIT_MIN_SCALE = 0.6;
+
+export function fitTextToBoxes(nodes) {
+  if (!nodes.length) return;
+  const range = document.createRange();
+  let pending = nodes.map((node) => {
+    const style = getComputedStyle(node);
+    const size = parseFloat(style.fontSize);
+    return {
+      node,
+      size,
+      floor: Math.min(size, Math.max(FIT_MIN_FONT_PX, size * FIT_MIN_SCALE)),
+      room: node.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom),
+      // Rendered pixels per layout pixel, where the overlay is zoomed.
+      scale: node.getBoundingClientRect().height / (node.offsetHeight || 1) || 1,
+    };
+  });
+  for (let pass = 0; pass < FIT_PASSES && pending.length; pass++) {
+    const overflowing = [];
+    for (const entry of pending) {
+      range.selectNodeContents(entry.node);
+      entry.text = range.getBoundingClientRect().height / entry.scale;
+      if (entry.text > entry.room + 0.5) overflowing.push(entry);
+    }
+    for (const entry of overflowing) {
+      if (entry.size <= entry.floor) {
+        entry.node.style.height = "auto";
+        entry.done = true;
+        continue;
+      }
+      // The text's height goes with the square of its size: smaller letters
+      // also make fewer lines.
+      entry.size = Math.max(entry.floor, entry.size * Math.sqrt(entry.room / entry.text) * 0.97);
+      entry.node.style.fontSize = `${entry.size}px`;
+    }
+    pending = overflowing.filter((entry) => !entry.done);
+  }
+  // Out of passes: nothing may stay cut off.
+  for (const entry of pending) {
+    range.selectNodeContents(entry.node);
+    if (range.getBoundingClientRect().height / entry.scale > entry.room + 0.5) {
+      entry.node.style.height = "auto";
+    }
+  }
 }
 
 function percentile(values, amount) {
@@ -55,8 +118,8 @@ function workerErrorMessage(message) {
 }
 
 // The app's single runtime contract: prepare(options), start(),
-// setLanguages(source, target), setCaptureSurface(kind), stop(), and
-// dispose().
+// setLanguages(source, target), setCaptureSurface(kind),
+// setRenderStyle(name), stop(), and dispose().
 export class TranslationSession {
   // `onCaptureChange` is called when the part of the frame that is shown
   // and read changes (see captureTop); the page lays the video out again.
@@ -67,6 +130,7 @@ export class TranslationSession {
 
     this.boxContainer = document.createElement("div");
     this.boxContainer.className = "translate-boxes";
+    this.boxContainer.dataset.render = DEFAULT_RENDER_STYLE;
     this.statusElement = document.createElement("div");
     this.statusElement.className = "translate-status";
     this.overlay.replaceChildren(this.boxContainer, this.statusElement);
@@ -196,6 +260,11 @@ export class TranslationSession {
     this.#ensureWorker();
     this.#ensureTranslator(nextPair, sourceLanguage, targetLanguage);
     if (this.active) this.#startFrameLoop();
+  }
+
+  // How translations are drawn: one of RENDER_STYLES.
+  setRenderStyle(name) {
+    this.boxContainer.dataset.render = RENDER_STYLES.includes(name) ? name : DEFAULT_RENDER_STYLE;
   }
 
   // What is being shared: "window", "browser" (a tab) or "monitor". Only a
@@ -883,6 +952,7 @@ export class TranslationSession {
 
     const nextNodes = new Map();
     const desiredNodes = [];
+    const wrapped = [];
     for (const item of this.results) {
       const sourceText = normalizeText(item.text);
       const translated = this.translationCache.get(`${this.pairKey}:${sourceText}`);
@@ -937,7 +1007,10 @@ export class TranslationSession {
         // Each box reveals its coordinates in one shared gradient canvas.
         node.style.setProperty("--gradient-x", `${padding - rect.left}px`);
         node.style.setProperty("--gradient-y", `${padding - rect.top}px`);
+        if (!singleLine) wrapped.push(node);
       }
+      // Colors can change where nothing else does, as when a page goes dark.
+      setSourceColors(node, item.style);
 
       node.sourceCenter = singleLine && textAlign === "center"
         ? rect.left + rect.width / 2
@@ -954,6 +1027,7 @@ export class TranslationSession {
       const current = this.boxContainer.children[index];
       if (current !== node) this.boxContainer.insertBefore(node, current || null);
     }
+    fitTextToBoxes(wrapped);
     // Read intrinsic widths together before positioning expanded, centered headings.
     const centeredPositions = desiredNodes
       .filter((node) => node.sourceCenter !== null)
@@ -1068,7 +1142,7 @@ export class TranslationSession {
       `video ${this.perf.videoFps.toFixed(1)} fps  sample ${this.perf.sampleFps.toFixed(1)} fps`,
       `ocr ${this.ocrAverageMs} ms  ${(this.pixelBudget / 1_000_000).toFixed(2)} MP  cooldown ${this.ocrCooldownMs} ms`,
       `detect ${timings.detect || 0} ms  crop ${timings.crop || 0} ms  recognize ${timings.recognize || 0} ms`,
-      `regions ${counts.selected || 0}/${counts.detected || 0}  reused ${counts.reused || 0}  toolbar cut ${this.captureTop} px`,
+      `regions ${counts.selected || 0}/${counts.detected || 0}  reused ${counts.reused || 0}  in pictures ${counts.pictures || 0}  toolbar cut ${this.captureTop} px`,
       `translations ${this.translationCache.size}/${CACHE_MAX}  queued ${this.translationQueue.current ? Math.max(0, this.translationQueue.current.entries.length - this.translationQueue.current.index) : 0}`,
       `main p95 ${percentile(this.perf.handlerTimes, 0.95).toFixed(2)} ms  long tasks ${this.perf.longTasks} (max ${this.perf.maxLongTask.toFixed(1)} ms)`,
       `worker ${this.worker ? (this.workerReady ? "ready" : "loading") : "idle"}  translator ${this.translatorState}`,

@@ -7,3 +7,4 @@ public/ocr-assets/
 test-results/
 playwright-report/
 fixtures/bench-models/
+site-tests/

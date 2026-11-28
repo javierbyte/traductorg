@@ -5,6 +5,8 @@ import {
   decodeCtc,
   detectionBoxes,
   estimateRegionStyle,
+  isPictureText,
+  measureRendering,
   minAreaRect,
   normalizeImageData,
   orderQuad,
@@ -173,4 +175,75 @@ test("quad bounds are whole pixels inside the frame", () => {
     x1: 40,
     y1: 21,
   });
+});
+
+// A frame of vertical strokes, like text: `ramp` pixels of transition on each
+// side of every stroke, on a background that `texture` roughens.
+function strokes({ ramp = 0, texture = 0, ink = 20, paper = 240 } = {}) {
+  const width = 200;
+  const height = 60;
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      let level = paper + (texture ? ((x * 7 + y * 13) % 5) * texture - 2 * texture : 0);
+      if (y >= 20 && y < 40 && x >= 30 && x < 170) {
+        const phase = (x - 30) % 20;
+        // Strokes are four pixels wide, sixteen apart.
+        if (phase < 4) level = ink;
+        else if (ramp) {
+          const distance = Math.min(phase - 3, 20 - phase);
+          if (distance <= ramp) level = ink + ((paper - ink) * distance) / (ramp + 1);
+        }
+      }
+      const i = (y * width + x) * 4;
+      data[i] = data[i + 1] = data[i + 2] = level;
+      data[i + 3] = 255;
+    }
+  }
+  return { image: { data, width, height }, rect: { x0: 30, y0: 20, x1: 170, y1: 40 } };
+}
+
+test("sharp strokes on a calm background are page text", () => {
+  const { image, rect } = strokes();
+  const rendering = measureRendering(image, rect);
+  assert.equal(rendering.sharpness, 1);
+  assert.equal(rendering.clutter, 0);
+  assert.equal(isPictureText(rendering), false);
+});
+
+test("antialiased strokes are still page text", () => {
+  const { image, rect } = strokes({ ramp: 1 });
+  const rendering = measureRendering(image, rect);
+  assert.ok(rendering.sharpness > 0.9, `sharpness ${rendering.sharpness}`);
+  assert.equal(isPictureText(rendering), false);
+});
+
+test("strokes with blurred edges are picture text", () => {
+  const { image, rect } = strokes({ ramp: 5 });
+  const rendering = measureRendering(image, rect);
+  assert.ok(rendering.sharpness < 0.5, `sharpness ${rendering.sharpness}`);
+  assert.equal(isPictureText(rendering), true);
+});
+
+test("sharp strokes on a textured background are picture text", () => {
+  const { image, rect } = strokes({ texture: 8 });
+  const rendering = measureRendering(image, rect);
+  assert.ok(rendering.clutter > 0.3, `clutter ${rendering.clutter}`);
+  assert.equal(isPictureText(rendering), true);
+});
+
+test("faint text is measured against its own contrast, and too faint is left alone", () => {
+  const gray = strokes({ ink: 150, paper: 200 });
+  assert.equal(isPictureText(measureRendering(gray.image, gray.rect)), false);
+  const blurredGray = strokes({ ink: 150, paper: 200, ramp: 5 });
+  assert.equal(isPictureText(measureRendering(blurredGray.image, blurredGray.rect)), true);
+  const faint = strokes({ ink: 220, paper: 240, ramp: 5 });
+  assert.equal(isPictureText(measureRendering(faint.image, faint.rect)), false);
+});
+
+test("capture noise does not turn page text into picture text", () => {
+  const { image, rect } = strokes({ ramp: 1, texture: 1 });
+  const rendering = measureRendering(image, rect);
+  assert.equal(rendering.clutter, 0);
+  assert.equal(isPictureText(rendering), false);
 });

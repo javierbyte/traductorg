@@ -1,0 +1,113 @@
+/* traduct.org — live local OCR and translation overlay
+   Copyright (C) 2026 Javier Bórquez. GPL-3.0-only; see LICENSE. */
+
+/* The translations drawn over the shared window: one box per paragraph.
+   Kept apart from style.css so that other pages can draw them with the
+   very same rules. */
+
+:root {
+  /* Built on the same red the guide carries, so the overlay matches it. */
+  --translation-accent: #c9401f;
+  --translation-gradient: linear-gradient(
+    125deg,
+    #d9591d 0%,
+    #c9401f 38%,
+    #c9401f 68%,
+    #b83520 100%
+  );
+  --translation-ink: #fff;
+}
+
+.translate-boxes {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  contain: layout paint style;
+  will-change: transform;
+}
+
+.translate-box {
+  background-image: var(--translation-gradient);
+  background-size: var(--gradient-width) var(--gradient-height);
+  background-position: var(--gradient-x)
+    calc(var(--gradient-y) - var(--gradient-scroll, 0px));
+  background-repeat: no-repeat;
+  background-color: #c9401f;
+  color: var(--translation-ink);
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  font-family: var(--sans, InterVariable, Inter, system-ui, sans-serif);
+  line-height: 1.15;
+  padding: 4px;
+  box-sizing: border-box;
+  border-radius: 4px;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  text-align: left;
+  transform-origin: top left;
+  contain: layout paint style;
+}
+
+.translate-box.is-single-line {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
+.translate-box.is-centered {
+  justify-content: center;
+  text-align: center;
+}
+
+/* How a translation is drawn, chosen with data-render on the container
+   (the Style picker, or ?render= in the address). Each box carries the
+   colors of the text it covers: --source-paper behind it and --source-ink.
+   All of them cover the original completely, and all of them are marked,
+   so a translation never passes for the page itself.
+
+   paper      the default: the page's own colors, underlined in red
+   outline    the page's own colors inside a red frame
+   tint       the page's colors washed with red, a red bar at the left
+   highlight  marker yellow, dark text
+   ink        near black, white text
+   block      the rules above as they are: a red block, white text */
+
+.translate-boxes[data-render="paper"] .translate-box,
+.translate-boxes[data-render="outline"] .translate-box,
+.translate-boxes[data-render="tint"] .translate-box {
+  background-image: none;
+  background-color: var(--source-paper, #fff);
+  color: var(--source-ink, #1b1a17);
+}
+
+.translate-boxes[data-render="paper"] .translate-box {
+  border-radius: 2px;
+  box-shadow: inset 0 -2px 0 var(--translation-accent);
+}
+
+.translate-boxes[data-render="outline"] .translate-box {
+  box-shadow: inset 0 0 0 1.5px var(--translation-accent);
+}
+
+.translate-boxes[data-render="tint"] .translate-box {
+  background-color: color-mix(in srgb, var(--translation-accent) 14%, var(--source-paper, #fff));
+  border-radius: 2px;
+  box-shadow: inset 3px 0 0 var(--translation-accent);
+  padding-left: 8px;
+}
+
+.translate-boxes[data-render="highlight"] .translate-box {
+  background-image: none;
+  background-color: #ffe14d;
+  color: #1b1a17;
+  border-radius: 2px;
+}
+
+.translate-boxes[data-render="ink"] .translate-box {
+  background-image: none;
+  background-color: #1b1a17;
+  color: #fff;
+}

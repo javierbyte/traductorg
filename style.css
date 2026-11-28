@@ -28,15 +28,6 @@
 
 :root {
   --paper: #fff;
-  /* Built on the same red the guide carries, so the overlay matches it. */
-  --translation-gradient: linear-gradient(
-    125deg,
-    #d9591d 0%,
-    #c9401f 38%,
-    #c9401f 68%,
-    #b83520 100%
-  );
-  --translation-ink: #fff;
   --sheet: #fbf9f4;
   --ink: #1b1a17;
   --ink-soft: #514c43;
@@ -789,50 +780,6 @@ body.session-active video {
   pointer-events: none;
   overflow: hidden;
   contain: strict;
-}
-
-.translate-boxes {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  contain: layout paint style;
-  will-change: transform;
-}
-
-.translate-box {
-  background-image: var(--translation-gradient);
-  background-size: var(--gradient-width) var(--gradient-height);
-  background-position: var(--gradient-x)
-    calc(var(--gradient-y) - var(--gradient-scroll, 0px));
-  background-repeat: no-repeat;
-  background-color: #c9401f;
-  color: var(--translation-ink);
-  position: absolute;
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  font-family: var(--sans);
-  line-height: 1.15;
-  padding: 4px;
-  box-sizing: border-box;
-  border-radius: 4px;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-  white-space: normal;
-  text-align: left;
-  transform-origin: top left;
-  contain: layout paint style;
-}
-
-.translate-box.is-single-line {
-  white-space: nowrap;
-  overflow-wrap: normal;
-}
-
-.translate-box.is-centered {
-  justify-content: center;
-  text-align: center;
 }
 
 .translate-status {

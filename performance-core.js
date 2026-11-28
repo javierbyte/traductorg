@@ -278,6 +278,15 @@ export function normalizeText(text) {
   return String(text || "").trim().replace(/\s+/g, " ");
 }
 
+// Whether recognized text is worth translating: it has a word in it and is
+// mostly letters, not numbers or symbols.
+export function isReadableText(value) {
+  const text = normalizeText(value);
+  if (!/\p{Letter}{2,}/u.test(text)) return false;
+  const letters = text.replace(/[^\p{Letter}]/gu, "").length;
+  return letters / Math.max(1, text.length) >= 0.5;
+}
+
 function quadHeight(box) {
   if (!box || box.length < 4) return 0;
   return Math.hypot(box[3][0] - box[0][0], box[3][1] - box[0][1]);

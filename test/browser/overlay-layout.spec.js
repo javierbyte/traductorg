@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 
-test("single-line translations grow without wrapping and retain their alignment", async ({ page }) => {
+test("single-line translations grow without wrapping, wrapped ones shrink to fit", async ({ page }) => {
   // Exercise the session renderer with deterministic OCR results and real browser layout.
   for (const file of ["ocr.js", "performance-core.js", "window-chrome.js"]) {
     const body = await readFile(new URL(`../../${file}`, import.meta.url), "utf8");
@@ -33,7 +33,15 @@ test("single-line translations grow without wrapping and retain their alignment"
     const rect = node.getBoundingClientRect();
     const range = document.createRange();
     range.selectNodeContents(node);
-    return { left: rect.left, width: rect.width, lines: range.getClientRects().length, whitespace: getComputedStyle(node).whiteSpace };
+    return {
+      left: rect.left,
+      width: rect.width,
+      height: rect.height,
+      lines: range.getClientRects().length,
+      whitespace: getComputedStyle(node).whiteSpace,
+      textHeight: range.getBoundingClientRect().height,
+      fontSize: parseFloat(getComputedStyle(node).fontSize),
+    };
   }));
   expect(geometry[0].width).toBeGreaterThan(108);
   expect(geometry[0].left).toBeCloseTo(46, 0);
@@ -42,6 +50,10 @@ test("single-line translations grow without wrapping and retain their alignment"
   expect(geometry[1].lines).toBe(1);
   expect(geometry[2].width).toBeCloseTo(158, 0);
   expect(geometry[2].lines).toBeGreaterThan(1);
+  // A wrapped translation that is too long for its box is set smaller until
+  // it fits, so that none of it is cut off.
+  expect(geometry[2].fontSize).toBeLessThan(22);
+  expect(geometry[2].textHeight).toBeLessThanOrEqual(geometry[2].height - 8 + 0.5);
 
   await page.evaluate(() => {
     window.originalOverlayNode = window.layoutSession.nodeMap.get("left:de>en");

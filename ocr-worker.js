@@ -334,9 +334,13 @@ async function handleOcr(message) {
     );
     // Half a line read as text is noise, so lines cut off by the frame's
     // edge wait until they scroll into view.
-    const selected = activeEngine
+    const prepared = activeEngine
       .prepareLines(frame, readable, frameCanvas)
       .filter((line) => !line.clipped);
+    // Text inside pictures reads badly and was never the page's text. It is
+    // left alone, which also saves recognizing it.
+    const selected = prepared.filter((line) => !line.picture);
+    const pictures = prepared.filter((line) => line.picture);
 
     // A line that was read before, anywhere on screen, keeps its text.
     const lines = new Array(selected.length);
@@ -393,7 +397,10 @@ async function handleOcr(message) {
         selected: selected.length,
         recognized: missing.length,
         reused: selected.length - missing.length,
+        pictures: pictures.length,
       },
+      // Where the skipped picture text is, for diagnostics.
+      pictures: pictures.map((line) => line.box.map(([x, y]) => [x + crop.x, y + crop.y])),
       detectionPixels: detection.width * detection.height,
       timings: {
         prepare: Math.round(preparedAt - startedAt),

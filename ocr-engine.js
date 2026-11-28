@@ -315,16 +315,13 @@ function quantize(r, g, b) {
   return ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
 }
 
-function unquantize(key) {
-  return [((key >> 10) & 31) * 8 + 4, ((key >> 5) & 31) * 8 + 4, (key & 31) * 8 + 4];
-}
-
 function colorDistance(a, b) {
   return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 }
 
 // Dominant background and text colors of a frame region, from a coarse
-// histogram of about a thousand evenly spread pixels.
+// histogram of about a thousand evenly spread pixels. Each is the mean of
+// the pixels in its histogram cell, so white comes back as white.
 export function estimateRegionStyle(image, rect) {
   const { data, width } = image;
   const rectWidth = rect.x1 - rect.x0;
@@ -335,20 +332,22 @@ export function estimateRegionStyle(image, rect) {
     let i = (y * width + rect.x0 + (step >> 1)) * 4;
     for (let x = rect.x0 + (step >> 1); x < rect.x1; x += step, i += step * 4) {
       const key = quantize(data[i], data[i + 1], data[i + 2]);
-      histogram.set(key, (histogram.get(key) || 0) + 1);
+      let cell = histogram.get(key);
+      if (!cell) histogram.set(key, (cell = [0, 0, 0, 0]));
+      cell[0]++;
+      cell[1] += data[i];
+      cell[2] += data[i + 1];
+      cell[3] += data[i + 2];
     }
   }
-  const ranked = [...histogram.entries()].sort((a, b) => b[1] - a[1]);
-  const bg = ranked.length ? unquantize(ranked[0][0]) : [255, 255, 255];
-  let text = null;
-  for (const [key] of ranked.slice(1, 12)) {
-    const color = unquantize(key);
-    if (colorDistance(color, bg) > 96) {
-      text = color;
-      break;
-    }
-  }
-  if (!text) text = bg.map((value) => 255 - value);
+  const ranked = [...histogram.values()]
+    .sort((a, b) => b[0] - a[0])
+    .slice(0, 12)
+    .map(([count, r, g, b]) => [Math.round(r / count), Math.round(g / count), Math.round(b / count)]);
+  const bg = ranked[0] || [255, 255, 255];
+  const text =
+    ranked.slice(1).find((color) => colorDistance(color, bg) > 96) ||
+    bg.map((value) => 255 - value);
   return { bg, text };
 }
 
@@ -427,6 +426,115 @@ export function snapRectToInk(image, rect, bg) {
   // final one so the result does not depend on where the box started.
   snapRows();
   return { x0, y0, x1, y1 };
+}
+
+// --- Page text or picture -------------------------------------------------
+
+// A browser draws text sharp on a calm background: across a line the color
+// goes from background to ink within a pixel or two, and around the line
+// nothing changes at all. Text that is part of a picture (a photographed
+// sign, a video thumbnail, a scan, a scaled-down screenshot) was sampled,
+// scaled and compressed, so its edges ramp over several pixels, and what
+// surrounds it is usually textured. Reading it mostly yields noise.
+//
+// Both are measured on brightness steps between horizontal neighbors, as a
+// share of the line's own contrast so that gray text on gray counts like
+// black on white:
+//   sharpness  of the steps inside the line, the share that are abrupt
+//   clutter    of the steps in a margin around the line, the share that
+//              are gradual
+const RENDERING_DEFAULTS = Object.freeze({
+  // Margin examined around the line, as a share of its height.
+  margin: 0.75,
+  // A step is abrupt above this share of the contrast…
+  abrupt: 0.25,
+  // …and gradual down to this share, or this many levels: below it is
+  // capture noise or a gradient.
+  gradual: 0.05,
+  noise: 6,
+  // Text fainter than this cannot be judged.
+  minContrast: 32,
+  // A line is page text when its sharpness less its clutter reaches this.
+  // Page text measures 0.6 to 0.8 at any size and pixel density; text in
+  // photographs and scaled images mostly 0.2 to 0.5.
+  pageText: 0.55,
+});
+
+function luma(data, i) {
+  return (data[i] * 2 + data[i + 1] * 5 + data[i + 2]) >> 3;
+}
+
+export function measureRendering(image, rect, options = {}) {
+  const config = { ...RENDERING_DEFAULTS, ...options };
+  const { data, width, height } = image;
+
+  // The background is the most common brightness; the contrast is how far
+  // the ink gets from it.
+  const histogram = new Uint32Array(256);
+  let count = 0;
+  for (let y = rect.y0; y < rect.y1; y++) {
+    for (let i = (y * width + rect.x0) * 4, end = (y * width + rect.x1) * 4; i < end; i += 4) {
+      histogram[luma(data, i)]++;
+      count++;
+    }
+  }
+  let background = 0;
+  let most = -1;
+  for (let level = 0; level < 256; level++) {
+    const near =
+      histogram[level] + (histogram[level - 1] || 0) + (histogram[level + 1] || 0);
+    if (near > most) {
+      most = near;
+      background = level;
+    }
+  }
+  let contrast = 255;
+  for (let far = 0, wanted = count * 0.05; contrast > 0; contrast--) {
+    far += (histogram[background + contrast] || 0) + (histogram[background - contrast] || 0);
+    if (far >= wanted) break;
+  }
+  if (contrast < config.minContrast) return { sharpness: 1, clutter: 0, contrast };
+
+  const abrupt = contrast * config.abrupt;
+  const gradual = Math.max(config.noise, contrast * config.gradual);
+  const margin = Math.max(4, Math.round((rect.y1 - rect.y0) * config.margin));
+  const x0 = Math.max(0, rect.x0 - margin);
+  const x1 = Math.min(width, rect.x1 + margin);
+  const y0 = Math.max(0, rect.y0 - margin);
+  const y1 = Math.min(height, rect.y1 + margin);
+  let sharp = 0;
+  let soft = 0;
+  let around = 0;
+  let aroundSoft = 0;
+  for (let y = y0; y < y1; y++) {
+    const inRows = y >= rect.y0 && y < rect.y1;
+    let i = (y * width + x0) * 4;
+    let previous = luma(data, i);
+    for (let x = x0 + 1; x < x1; x++) {
+      i += 4;
+      const level = luma(data, i);
+      const step = Math.abs(level - previous);
+      previous = level;
+      if (inRows && x > rect.x0 && x < rect.x1) {
+        if (step > abrupt) sharp++;
+        else if (step >= gradual) soft++;
+      } else {
+        around++;
+        if (step >= gradual && step <= abrupt) aroundSoft++;
+      }
+    }
+  }
+  return {
+    sharpness: sharp + soft ? sharp / (sharp + soft) : 1,
+    clutter: around ? aroundSoft / around : 0,
+    contrast,
+  };
+}
+
+// Whether a line with these measurements is part of a picture.
+export function isPictureText(rendering, options = {}) {
+  const config = { ...RENDERING_DEFAULTS, ...options };
+  return rendering.sharpness - rendering.clutter < config.pageText;
 }
 
 // --- Recognition decoding -------------------------------------------------
@@ -524,7 +632,7 @@ export async function createOcrEngine({
   }
 
   // Cuts a rotated or vertical quad out of the frame at the recognizer's
-  // height. Rare on screen; kept so such text is still read.
+  // height. On screen such text is in pictures, which callers may skip.
   function cropQuad(canvas, quad) {
     let [p0, p1, , p3] = quad;
     let width = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
@@ -599,7 +707,8 @@ export async function createOcrEngine({
   // image, both in the pixel space of the quads. Each line carries its crop
   // at recognizer height, its dominant colors, the box of its text, and
   // `ink`, the pixel size of that text: equal crops of equal `ink` size are
-  // the same line. `clipped` marks a line cut off by the frame's edge.
+  // the same line. `clipped` marks a line cut off by the frame's edge, and
+  // `picture` one that belongs to an image rather than to the page.
   function prepareLines(pixels, boxes, canvas = canvasFor(pixels)) {
     const lines = [];
     for (const { box, score } of boxes) {
@@ -611,6 +720,8 @@ export async function createOcrEngine({
           style: estimateRegionStyle(pixels, bounds),
           score,
           ink: null,
+          // A browser sets text upright; turned text is a photographed sign.
+          picture: true,
         });
         continue;
       }
@@ -638,6 +749,8 @@ export async function createOcrEngine({
         style: estimateRegionStyle(pixels, text),
         score,
         ink: { width: inkWidth, height: inkHeight },
+        // A character or two is too little to judge by.
+        picture: inkWidth >= inkHeight * 2 && isPictureText(measureRendering(pixels, text)),
         // Text that runs into the top or bottom of the frame is cut off.
         clipped: text.y0 === 0 || text.y1 === pixels.height,
       });

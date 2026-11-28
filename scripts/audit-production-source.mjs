@@ -16,6 +16,7 @@ const PRODUCTION_FILES = [
   "local-assets.js",
   "asset-manifest.js",
   "style.css",
+  "overlay.css",
 ];
 
 // Markup legitimately carries absolute URLs that are not loads the app performs:

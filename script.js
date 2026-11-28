@@ -7,7 +7,12 @@
 // without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
 // PARTICULAR PURPOSE. See the LICENSE file distributed with this source.
 
-import { TranslationSession } from "./ocr.js";
+import {
+  DEFAULT_RENDER_STYLE,
+  RENDER_STYLES,
+  TranslationSession,
+  renderStyleFrom,
+} from "./ocr.js";
 import { EXAMPLES } from "./examples.js";
 
 const videoElement = document.querySelector("video");
@@ -51,6 +56,61 @@ function loadStoredLanguage(key, fallback) {
     // Storage may be unavailable in private contexts.
   }
   return fallback;
+}
+
+// How translations are drawn over the page (see overlay.css). The choice is
+// remembered; `?render=` in the address sets it for one visit.
+const STORAGE_RENDER = "traducto.render";
+const RENDER_NAMES = {
+  paper: "Page colors",
+  outline: "Outlined",
+  tint: "Tinted",
+  highlight: "Highlighter",
+  ink: "Black",
+  block: "Red block",
+};
+
+function loadRenderStyle() {
+  const fromAddress = renderStyleFrom(location.search);
+  if (fromAddress) return fromAddress;
+  try {
+    const value = localStorage.getItem(STORAGE_RENDER);
+    if (RENDER_STYLES.includes(value)) return value;
+  } catch (_) {
+    // Storage may be unavailable in private contexts.
+  }
+  return DEFAULT_RENDER_STYLE;
+}
+
+let renderStyle = loadRenderStyle();
+translationSession.setRenderStyle(renderStyle);
+
+function buildRenderSelect() {
+  const field = document.createElement("label");
+  field.className = "lang-field";
+  const caption = document.createElement("span");
+  caption.className = "lang-label";
+  caption.textContent = "Style";
+  const select = document.createElement("select");
+  select.className = "lang-select";
+  for (const name of RENDER_STYLES) {
+    const option = document.createElement("option");
+    option.value = name;
+    option.textContent = RENDER_NAMES[name];
+    select.appendChild(option);
+  }
+  select.value = renderStyle;
+  select.addEventListener("change", () => {
+    renderStyle = select.value;
+    translationSession.setRenderStyle(renderStyle);
+    try {
+      localStorage.setItem(STORAGE_RENDER, renderStyle);
+    } catch (_) {
+      // The active selection still works without persistence.
+    }
+  });
+  field.append(caption, select);
+  return field;
 }
 
 let sourceLanguage = loadStoredLanguage(STORAGE_SOURCE, "de");
@@ -107,7 +167,7 @@ function createLanguageControls(variant) {
     target.field.querySelector(".lang-label").textContent = "to";
     wrapper.append(source.field, target.field);
   } else {
-    wrapper.append(source.field, swap, target.field);
+    wrapper.append(source.field, swap, target.field, buildRenderSelect());
   }
   languageControls.push({ sourceSelect: source.select, targetSelect: target.select });
   return wrapper;
