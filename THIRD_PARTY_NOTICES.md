@@ -23,6 +23,16 @@ to traduct.org's original application code.
 - License text: [`licenses/OFL-1.1.txt`](./licenses/OFL-1.1.txt).
 - Copyright: 2016 The Inter Project Authors.
 
+### Cormorant Garamond
+
+- Purpose: the title typeface on the home page, self-hosted as
+  `public/fonts/CormorantGaramond*.woff2` (Latin subset, as packaged by
+  Fontsource 5.3.0).
+- Source: https://github.com/CatharsisFonts/Cormorant
+- License: SIL Open Font License 1.1.
+- License text: [`licenses/OFL-1.1.txt`](./licenses/OFL-1.1.txt).
+- Copyright: 2015 The Cormorant Project Authors.
+
 ## OCR models and dictionary
 
 The text detection and recognition models are the PP-OCRv6 "tiny" models
